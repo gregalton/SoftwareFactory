@@ -1,0 +1,127 @@
+# ---------------------------------------------------------------------------
+# Factory configuration: the shop floor layout and the Factory Manager's
+# standing policies. Environment variables override anything set here.
+# ---------------------------------------------------------------------------
+
+version: 1
+
+factory:
+  # Path to the product repository the factory builds. "." means this repo.
+  target_repo: "."
+  # How the line verifies its work.
+  test_command: "pytest -q"
+  # The .pipelines directory is wiped at the start of every session/issue.
+  pipeline_dir: ".pipelines"
+  max_tdd_cycles: 5
+
+# Every agent declares its provider and model. Anthropic is the default
+# provider. Swap models freely — the roles are stable, the models are not.
+agents:
+  factory_manager:
+    provider: anthropic
+    model: claude-opus-5
+    max_tokens: 8000
+    temperature: 0.0
+
+  planner:
+    provider: anthropic
+    model: claude-opus-5
+    max_tokens: 16000
+    temperature: 0.2
+
+  test_writer:
+    provider: anthropic
+    model: claude-opus-5
+    max_tokens: 16000
+    temperature: 0.0
+
+  coder:
+    provider: anthropic
+    model: claude-haiku-4-5
+    max_tokens: 16000
+    temperature: 0.0
+
+  reviewer:
+    provider: anthropic
+    model: claude-opus-5
+    max_tokens: 16000
+    temperature: 0.0
+
+  engineer:
+    provider: anthropic
+    model: claude-opus-5
+    max_tokens: 12000
+    temperature: 0.4
+
+# Standing policies. The Factory Manager enforces these; agents are told
+# about the ones that constrain them.
+policies:
+  # Tests are written before implementation, always. Non-negotiable.
+  tdd:
+    tests_before_code: true
+    # The Coder may not edit files under these paths — the tests are the spec.
+    coder_may_not_edit:
+      - "tests/**"
+      - "**/test_*.py"
+      - "**/*_test.py"
+    # A red test suite at plan time is expected; a red suite at review time
+    # fails the run.
+    require_green_before_review: true
+    # Tests must actually fail before implementation, proving they test
+    # something. A test suite that is green before any code is written is
+    # rejected.
+    require_red_before_implementation: true
+
+  scope:
+    # The Coder implements the plan and nothing else.
+    plan_adherence: strict
+    max_files_changed: 25
+    max_lines_changed: 1500
+
+  review:
+    # The Reviewer posts findings to the PR and returns a verdict.
+    verdicts: [approve, request_changes, reject]
+    # request_changes sends work back to the Coder, up to this many times.
+    max_rework_rounds: 2
+
+  approval_gates:
+    # Human-in-the-loop. These two gates always require a person.
+    final_review_and_merge: human
+    engineer_improvement_proposal: human
+    # These are automatic unless escalated.
+    plan_accepted: manager
+    tests_accepted: manager
+
+  guardrails:
+    # Commands agents are allowed to run on the shop floor.
+    allowed_commands:
+      - "pytest"
+      - "python"
+      - "python3"
+      - "ruff"
+      - "git status"
+      - "git diff"
+      - "git log"
+      - "ls"
+      - "cat"
+    # Never let an agent touch these, whatever the plan says.
+    protected_paths:
+      - ".env"
+      - ".git/**"
+      - ".github/workflows/**"
+
+# The Engineer in the lunch room. Watches the factory, drinks coffee, thinks
+# about how to make the line better. Proposes; never unilaterally changes.
+engineer:
+  # Observation window: how many past runs to read when forming an opinion.
+  runs_to_review: 10
+  # Where the Engineer's notebook lives (committed, not gitignored — this is
+  # the factory's institutional memory).
+  notebook: "docs/engineer-notebook.md"
+  # Categories of improvement the Engineer is asked to look for.
+  focus:
+    - recurring_review_findings
+    - prompt_and_policy_gaps
+    - wasted_tdd_cycles
+    - flaky_or_weak_tests
+    - model_routing_efficiency

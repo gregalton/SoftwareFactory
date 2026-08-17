@@ -1,0 +1,25 @@
+# Factory inter-agent scratch space — regenerated every session/issue
+.pipelines/
+
+# Secrets
+.env
+.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+dist/
+build/
+.coverage
+htmlcov/
+
+# Editors / OS
+.DS_Store
+.idea/
+*.swp
